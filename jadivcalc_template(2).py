@@ -438,6 +438,28 @@ def save_template(path, template_str, params, last_count):
     atomic_write_json(path, data)
 
 
+def validate_template_params(params):
+    """Keep only saved values that are safe for the settings widgets."""
+    if not isinstance(params, dict):
+        return {}
+    integer_ranges = {
+        "num_digits": (1, 6),
+        "divisor": (1, 9999),
+        "sum_divisor": (1, 99),
+    }
+    valid = {}
+    for key, value in params.items():
+        if key in integer_ranges:
+            low, high = integer_ranges[key]
+            if type(value) is int and low <= value <= high:
+                valid[key] = value
+        elif key == "use_sum" and type(value) is bool:
+            valid[key] = value
+        elif key == "order" and value in ("asc", "desc", "random"):
+            valid[key] = value
+    return valid
+
+
 def load_template(path):
     """Načíta predtým uložené parametre generovania z `path` (ak existujú).
 
@@ -452,7 +474,7 @@ def load_template(path):
     except (json.JSONDecodeError, OSError):
         return None
     if isinstance(data, dict) and isinstance(data.get("params"), dict):
-        return data["params"]
+        return validate_template_params(data["params"])
     return None
 
 
