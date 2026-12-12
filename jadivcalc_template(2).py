@@ -26,7 +26,7 @@ from datetime import datetime
 from urllib.parse import quote
 
 from PyQt6 import sip
-from PyQt6.QtCore import Qt, QProcess, QThread, QTimer, pyqtSignal
+from PyQt6.QtCore import Qt, QProcess, QSettings, QStandardPaths, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QFont, QIcon
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
@@ -287,10 +287,37 @@ def _finish_update(parent, tag, dlg, error):
 
 # --- jadro (logika, nezávislá od GUI) ---------------------------------------
 
+def default_data_file_path(filename):
+    """Return a stable per-user path and preserve a legacy file on first run."""
+    data_dir = QStandardPaths.writableLocation(
+        QStandardPaths.StandardLocation.AppDataLocation
+    )
+    if not data_dir:
+        data_dir = os.path.join(
+            os.path.expanduser("~"), ".local", "share", "jadivcalc-template"
+        )
+    os.makedirs(data_dir, exist_ok=True)
+    path = os.path.join(data_dir, filename)
+
+    # Move the old working-directory file into the stable location once, without
+    # overwriting data that already exists there.
+    legacy_path = os.path.abspath(filename)
+    if legacy_path != path and os.path.isfile(legacy_path) and not os.path.exists(path):
+        try:
+            shutil.copy2(legacy_path, path)
+        except OSError:
+            # Keep using the old file if migration is blocked by permissions.
+            return legacy_path
+    return path
+
+
 def default_settings():
+    file_settings = QSettings("jan-tdy", APP_NAME)
+    used_path = file_settings.value("files/used_path", "", type=str)
+    tpl_path = file_settings.value("files/tpl_path", "", type=str)
     return {
-        "used_path": os.path.abspath(DEFAULT_USED_FILE),
-        "tpl_path": os.path.abspath(DEFAULT_TEMPLATE_FILE),
+        "used_path": used_path or default_data_file_path(DEFAULT_USED_FILE),
+        "tpl_path": tpl_path or default_data_file_path(DEFAULT_TEMPLATE_FILE),
         "num_digits": 4,
         "divisor": 3,
         "use_sum": True,
@@ -590,9 +617,15 @@ class SettingsDialog(QDialog):
         divisor = self.divisor.value()
         use_sum = self.use_sum.isChecked()
         sum_divisor = self.sum_divisor.value()
+        used_path = os.path.abspath(self.used_path.text().strip() or default_data_file_path(DEFAULT_USED_FILE))
+        tpl_path = os.path.abspath(self.tpl_path.text().strip() or default_data_file_path(DEFAULT_TEMPLATE_FILE))
+        file_settings = QSettings("jan-tdy", APP_NAME)
+        file_settings.setValue("files/used_path", used_path)
+        file_settings.setValue("files/tpl_path", tpl_path)
+        file_settings.sync()
         return {
-            "used_path": self.used_path.text().strip(),
-            "tpl_path": self.tpl_path.text().strip(),
+            "used_path": used_path,
+            "tpl_path": tpl_path,
             "template": build_template(num_digits, divisor, use_sum, sum_divisor),
             "num_digits": num_digits,
             "divisor": divisor,
@@ -645,6 +678,7 @@ class App(QWidget):
         root.addLayout(top)
 
         self.subtitle = QLabel()
+        self.subtitle.setWordWrap(True)
         self.subtitle.setStyleSheet("color: gray;")
         root.addWidget(self.subtitle)
 
@@ -696,7 +730,8 @@ class App(QWidget):
         order = {"asc": "vzostupne", "desc": "zostupne",
                  "random": "náhodne"}.get(s["order"], "vzostupne")
         self.subtitle.setText(
-            f"{s['num_digits']}-cifer. čísla deliteľné {s['divisor']}{cond} · {order}")
+            f"{s['num_digits']}-cifer. čísla deliteľné {s['divisor']}{cond} · {order}\n"
+            f"Register: {s['used_path']}")
 
     def generate(self):
         s = self.settings.get_values()
@@ -825,6 +860,7 @@ class App(QWidget):
 
 def main():
     app = QApplication(sys.argv)
+    app.setOrganizationName("jan-tdy")
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_NAME)
     icon_file = os.path.join(os.path.dirname(os.path.abspath(__file__)),
