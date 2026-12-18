@@ -442,7 +442,7 @@ def used_set(registry, divisor, sum_divisor):
         if not isinstance(record, dict):
             continue
         number = record.get("n", record.get("abcd"))
-        if number is None:
+        if not isinstance(number, int) or isinstance(number, bool):
             continue
         if "divisor" not in record:
             used.add(number)

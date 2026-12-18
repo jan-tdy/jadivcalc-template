@@ -460,8 +460,10 @@ def used_set(registry, divisor, sum_divisor):
     never cause repeats."""
     out = set()
     for r in registry:
+        if not isinstance(r, dict):
+            continue
         n = r.get("n", r.get("abcd"))    # "abcd": backward compatibility
-        if n is None:
+        if not isinstance(n, int) or isinstance(n, bool):
             continue
         if "divisor" not in r:
             out.add(n)

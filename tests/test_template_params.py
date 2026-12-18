@@ -50,3 +50,23 @@ def test_load_template_rejects_wrong_types_and_out_of_range_values(tmp_path, fil
     }), encoding="utf-8")
 
     assert module.load_template(str(path)) == {}
+
+
+@pytest.mark.parametrize("filename", ["jadivcalc_template_en.py", "jadivcalc_template(2).py"])
+@pytest.mark.parametrize("registry", [[1, 2, 3], ["x"], [None], [[1]], [{"n": [1]}, {"n": {"a": 1}}, {"n": "5"}, {"n": True}]])
+def test_used_set_skips_malformed_entries(filename, registry):
+    module = load_app(filename)
+    assert module.used_set(registry, 3, 0) == set()
+
+
+@pytest.mark.parametrize("filename", ["jadivcalc_template_en.py", "jadivcalc_template(2).py"])
+def test_used_set_mixed_registry_keeps_valid_entries(filename):
+    module = load_app(filename)
+    registry = [
+        1, None, "x",
+        {"n": 1234, "divisor": 3, "sum_divisor": 0},
+        {"n": 5678, "divisor": 7},
+        {"abcd": 4321},
+        {"n": [1]},
+    ]
+    assert module.used_set(registry, 3, 0) == {1234, 4321}
