@@ -70,3 +70,32 @@ def test_used_set_mixed_registry_keeps_valid_entries(filename):
         {"n": [1]},
     ]
     assert module.used_set(registry, 3, 0) == {1234, 4321}
+
+
+@pytest.mark.parametrize("filename", ["jadivcalc_template_en.py", "jadivcalc_template(2).py"])
+def test_save_txt_header_uses_settings_records_were_generated_with(tmp_path, monkeypatch, filename):
+    from types import SimpleNamespace
+
+    module = load_app(filename)
+    generated = {"num_digits": 4, "divisor": 3, "use_sum": False, "sum_divisor": 3,
+                 "order": "asc", "template": "TPL-GENERATED"}
+    changed = dict(generated, num_digits=5, divisor=7, order="desc", template="TPL-CHANGED")
+    out = tmp_path / "out.txt"
+    monkeypatch.setattr(module.QFileDialog, "getSaveFileName",
+                        staticmethod(lambda *a, **k: (str(out), "")))
+    status = []
+    fake = SimpleNamespace(
+        records=[module.make_record(1002, 3, False, 3)],
+        records_settings=generated,
+        # the settings dialog was edited after generating
+        settings=SimpleNamespace(get_values=lambda: changed),
+        status=SimpleNamespace(setText=status.append),
+    )
+    fake._format_lines = lambda recs, blank=False: module.App._format_lines(fake, recs, blank=blank)
+
+    module.App.save_txt(fake)
+
+    text = out.read_text(encoding="utf-8")
+    assert "TPL-GENERATED" in text
+    assert "4-" in text and "TPL-CHANGED" not in text
+    assert "5-" not in text.split("\n")[2]
