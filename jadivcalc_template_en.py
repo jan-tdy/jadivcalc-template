@@ -838,20 +838,21 @@ class App(QWidget):
                 return
             notes.append(f"registry +{len(new)}")
 
+        self._show(records)
+        self.records = records
+        self.btn_txt.setEnabled(True)
+        self.btn_txt_blank.setEnabled(True)
+
         if s["save_tpl"] and s["tpl_path"]:
             params = {k: s[k] for k in
                       ("num_digits", "divisor", "use_sum", "sum_divisor", "order")}
             try:
                 save_template(s["tpl_path"], s["template"], params, len(records))
             except OSError as e:
-                QMessageBox.critical(self, "Error saving template", str(e))
-                return
-            notes.append("template saved")
+                QMessageBox.warning(self, "Error saving template", str(e))
+            else:
+                notes.append("template saved")
 
-        self._show(records)
-        self.records = records
-        self.btn_txt.setEnabled(True)
-        self.btn_txt_blank.setEnabled(True)
         suffix = ("  (" + ", ".join(notes) + ")") if notes else ""
         self.status.setText(f"Generated {len(records)} examples.{suffix}")
 

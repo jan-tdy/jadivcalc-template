@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -70,3 +71,32 @@ def test_used_set_mixed_registry_keeps_valid_entries(filename):
         {"n": [1]},
     ]
     assert module.used_set(registry, 3, 0) == {1234, 4321}
+
+
+@pytest.mark.parametrize("filename", ["jadivcalc_template_en.py", "jadivcalc_template(2).py"])
+def test_template_save_failure_keeps_registered_examples_available(tmp_path, filename, monkeypatch):
+    module = load_app(filename)
+    used_path = str(tmp_path / "used.json")
+    app = Mock()
+    app.count.value.return_value = 2
+    app.settings.get_values.return_value = {
+        "num_digits": 2, "divisor": 3, "use_sum": False, "sum_divisor": 0,
+        "order": "asc", "template": "test", "skip_used": True,
+        "save_used": True, "used_path": used_path,
+        "save_tpl": True, "tpl_path": str(tmp_path / "template.json"),
+    }
+    messages = Mock()
+    monkeypatch.setattr(module, "QMessageBox", messages)
+    monkeypatch.setattr(module, "save_template", Mock(side_effect=OSError("disk full")))
+
+    module.App.generate(app)
+
+    registered = module.load_registry(used_path)
+    assert [r["n"] for r in registered] == [12, 15]
+    app._show.assert_called_once_with(registered)
+    assert app.records == registered
+    app.btn_txt.setEnabled.assert_called_once_with(True)
+    app.btn_txt_blank.setEnabled.assert_called_once_with(True)
+    messages.warning.assert_called_once()
+    assert "disk full" in messages.warning.call_args.args[-1]
+    messages.critical.assert_not_called()

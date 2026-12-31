@@ -815,20 +815,21 @@ class App(QWidget):
                 return
             notes.append(f"register +{len(new)}")
 
+        self._show(records)
+        self.records = records
+        self.btn_txt.setEnabled(True)
+        self.btn_txt_blank.setEnabled(True)
+
         if s["save_tpl"] and s["tpl_path"]:
             params = {k: s[k] for k in
                       ("num_digits", "divisor", "use_sum", "sum_divisor", "order")}
             try:
                 save_template(s["tpl_path"], s["template"], params, len(records))
             except OSError as e:
-                QMessageBox.critical(self, "Chyba pri ukladaní šablóny", str(e))
-                return
-            notes.append("šablóna uložená")
+                QMessageBox.warning(self, "Chyba pri ukladaní šablóny", str(e))
+            else:
+                notes.append("šablóna uložená")
 
-        self._show(records)
-        self.records = records
-        self.btn_txt.setEnabled(True)
-        self.btn_txt_blank.setEnabled(True)
         suffix = ("  (" + ", ".join(notes) + ")") if notes else ""
         self.status.setText(f"Vygenerovaných {len(records)} príkladov.{suffix}")
 
