@@ -691,6 +691,7 @@ class App(QWidget):
         self.resize(720, 620)
         self.setMinimumSize(560, 480)
         self.records = []
+        self.records_settings = None  # settings the current records were generated with
         settings = default_settings()
         saved = load_template(settings["tpl_path"])
         if saved:
@@ -850,6 +851,7 @@ class App(QWidget):
 
         self._show(records)
         self.records = records
+        self.records_settings = dict(s)
         self.btn_txt.setEnabled(True)
         self.btn_txt_blank.setEnabled(True)
         suffix = ("  (" + ", ".join(notes) + ")") if notes else ""
@@ -881,7 +883,7 @@ class App(QWidget):
             "Text (*.txt);;All files (*.*)")
         if not p:
             return
-        s = self.settings.get_values()
+        s = self.records_settings or self.settings.get_values()
         cond = f", digit sum {DIV_SIGN}{s['sum_divisor']}" if s["use_sum"] else ""
         order = {"asc": "ascending", "desc": "descending",
                  "random": "random"}.get(s["order"], "ascending")
